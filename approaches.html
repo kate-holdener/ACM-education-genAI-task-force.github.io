@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>GenAI Approaches</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="approaches.html">Approaches</a>
+    </nav>
+    <h1>GenAI Approaches in Computing Education</h1>
+
+    <div class="intro-text">
+        <p>The approaches below have been gathered from the computing education community.</p>
+        <p>
+            If you would like to add your own, please contribute an approach by responding to 
+            <a href="https://forms.gle/dPvXh2AyLqkp49xB7" target="_blank">this survey</a>.
+        </p>
+        <p>Approaches are manually validated, so it might take some time for it to appear on this website.</p>
+    </div>
+
+    <div id="project-list"></div>
+
+    <script>
+        const SHEET_URL = 'https://opensheet.elk.sh/18KsKfTutj6y2xtg1svNI9l61dio1J1fg5vRf0Y0bo48/Form Responses 1';
+
+        // Helper to check if a string is a valid URL
+        function isValidUrl(str) {
+            return str && typeof str === 'string' && str.trim().match(/^https?:\/\/[^ ]+$/i);
+        }
+
+        function isValidEmail(str) {
+            return str && typeof str === 'string' && str.trim().match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+        }
+
+        function extractFirstUrl(text) {
+            if (!text || typeof text !== 'string') return null;
+            const match = text.match(/https?:\/\/[^\s)"]+/i);
+            return match ? match[0] : null;
+        }
+
+        fetch(SHEET_URL)
+            .then(res => res.json())
+            .then(data => {
+                const list = document.getElementById('project-list');
+
+                data
+                    .filter(item => item['Approved'] && item['Approved'].toLowerCase() === 'yes')
+                    .forEach(project => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+
+                        const title = project['Please provide a short, descriptive name for your Approach.'] || 'Untitled';
+                        const description = project['Please provide a brief description of your Approach.'] || '';
+                        const article = project['Please share published articles (if any) that describe your Approach more fully.'] || '';
+                        const video = project['If there is a video (or demo) describing your Approach, please provide a link to the video (or clear and concise instructions for trying the demo).'] || '';
+                        const group = project['Which student group(s) does your Approach target?'] || '';
+                        const context = project['Where is this Approach integrated?'] || '';
+                        const modelUse = project['If your Approach makes use of GenAI models, please indicate how these models can be invoked'] || '';
+                        const contributors = project['Please list the names of all contributors to your Approach, in the format you would like us to use.'] || '';
+                        const contact = project['If one or more contributors are willing to answer further queries about this approach, please list their email addresses.'] || '';
+
+                        const links = [];
+                        const articleUrl = extractFirstUrl(article);
+                        const videoUrl = extractFirstUrl(video);
+
+                        // Only show links if there's a valid contact email
+                        if (isValidEmail(contact)) {
+                            if (articleUrl) {
+                                links.push(`<a href="${articleUrl}" target="_blank">Article</a>`);
+                            }
+                            if (videoUrl) {
+                                links.push(`<a href="${videoUrl}" target="_blank">Video/Demo</a>`);
+                            }
+                        }
+
+
+                        const tags = [];
+                        if (group) tags.push(`<span class="tag">${group}</span>`);
+                        if (context) tags.push(`<span class="tag">${context}</span>`);
+                        if (modelUse) tags.push(`<span class="tag">${modelUse}</span>`);
+
+                        card.innerHTML = `
+            <h2>${title}</h2>
+            <p>${description}</p>
+            <div class="links">${links.join(' ')}</div>
+            <div class="tags">${tags.join(' ')}</div>
+            <div class="meta"><strong>Contributors:</strong> ${contributors || 'Anonymous'}</div>
+            ${isValidEmail(contact) ? `<div class="meta"><strong>Contact:</strong> <a href="mailto:${contact}">${contact}</a></div>` : ''}
+          `;
+
+                        list.appendChild(card);
+                    });
+            })
+            .catch(err => {
+                document.getElementById('project-list').innerHTML =
+                    "<p>Sorry, we couldn't load the approaches right now. Please try again later.</p>";
+                console.error("Error loading data:", err);
+            });
+    </script>
+
+</body>
+
+</html>
