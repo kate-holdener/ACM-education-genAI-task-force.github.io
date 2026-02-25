@@ -24,10 +24,16 @@
         <p>Approaches are manually validated, so it might take some time for it to appear on this website.</p>
     </div>
 
+    <div class="search-container">
+        <input type="text" id="search-box" placeholder="Search approaches by title, description, tags, or contributors..." />
+        <div id="search-results-count"></div>
+    </div>
+
     <div id="project-list"></div>
 
     <script>
         const SHEET_URL = 'https://opensheet.elk.sh/18KsKfTutj6y2xtg1svNI9l61dio1J1fg5vRf0Y0bo48/Form Responses 1';
+        let allApproaches = [];
 
         // Helper to check if a string is a valid URL
         function isValidUrl(str) {
@@ -44,48 +50,44 @@
             return match ? match[0] : null;
         }
 
-        fetch(SHEET_URL)
-            .then(res => res.json())
-            .then(data => {
-                const list = document.getElementById('project-list');
+        function createCard(project) {
+            const card = document.createElement('div');
+            card.className = 'card';
 
-                data
-                    .filter(item => item['Approved'] && item['Approved'].toLowerCase() === 'yes')
-                    .forEach(project => {
-                        const card = document.createElement('div');
-                        card.className = 'card';
+            const title = project['Please provide a short, descriptive name for your Approach.'] || 'Untitled';
+            const description = project['Please provide a brief description of your Approach.'] || '';
+            const article = project['Please share published articles (if any) that describe your Approach more fully.'] || '';
+            const video = project['If there is a video (or demo) describing your Approach, please provide a link to the video (or clear and concise instructions for trying the demo).'] || '';
+            const group = project['Which student group(s) does your Approach target?'] || '';
+            const context = project['Where is this Approach integrated?'] || '';
+            const modelUse = project['If your Approach makes use of GenAI models, please indicate how these models can be invoked'] || '';
+            const contributors = project['Please list the names of all contributors to your Approach, in the format you would like us to use.'] || '';
+            const contact = project['If one or more contributors are willing to answer further queries about this approach, please list their email addresses.'] || '';
 
-                        const title = project['Please provide a short, descriptive name for your Approach.'] || 'Untitled';
-                        const description = project['Please provide a brief description of your Approach.'] || '';
-                        const article = project['Please share published articles (if any) that describe your Approach more fully.'] || '';
-                        const video = project['If there is a video (or demo) describing your Approach, please provide a link to the video (or clear and concise instructions for trying the demo).'] || '';
-                        const group = project['Which student group(s) does your Approach target?'] || '';
-                        const context = project['Where is this Approach integrated?'] || '';
-                        const modelUse = project['If your Approach makes use of GenAI models, please indicate how these models can be invoked'] || '';
-                        const contributors = project['Please list the names of all contributors to your Approach, in the format you would like us to use.'] || '';
-                        const contact = project['If one or more contributors are willing to answer further queries about this approach, please list their email addresses.'] || '';
+            const links = [];
+            const articleUrl = extractFirstUrl(article);
+            const videoUrl = extractFirstUrl(video);
 
-                        const links = [];
-                        const articleUrl = extractFirstUrl(article);
-                        const videoUrl = extractFirstUrl(video);
+            // Only show links if there's a valid contact email
+            if (isValidEmail(contact)) {
+                if (articleUrl) {
+                    links.push(`<a href="${articleUrl}" target="_blank">Article</a>`);
+                }
+                if (videoUrl) {
+                    links.push(`<a href="${videoUrl}" target="_blank">Video/Demo</a>`);
+                }
+            }
 
-                        // Only show links if there's a valid contact email
-                        if (isValidEmail(contact)) {
-                            if (articleUrl) {
-                                links.push(`<a href="${articleUrl}" target="_blank">Article</a>`);
-                            }
-                            if (videoUrl) {
-                                links.push(`<a href="${videoUrl}" target="_blank">Video/Demo</a>`);
-                            }
-                        }
+            const tags = [];
+            if (group) tags.push(`<span class="tag">${group}</span>`);
+            if (context) tags.push(`<span class="tag">${context}</span>`);
+            if (modelUse) tags.push(`<span class="tag">${modelUse}</span>`);
 
+            // Store searchable text as a data attribute
+            const searchableText = `${title} ${description} ${group} ${context} ${modelUse} ${contributors}`.toLowerCase();
+            card.setAttribute('data-search', searchableText);
 
-                        const tags = [];
-                        if (group) tags.push(`<span class="tag">${group}</span>`);
-                        if (context) tags.push(`<span class="tag">${context}</span>`);
-                        if (modelUse) tags.push(`<span class="tag">${modelUse}</span>`);
-
-                        card.innerHTML = `
+            card.innerHTML = `
             <h2>${title}</h2>
             <p>${description}</p>
             <div class="links">${links.join(' ')}</div>
@@ -94,8 +96,64 @@
             ${isValidEmail(contact) ? `<div class="meta"><strong>Contact:</strong> <a href="mailto:${contact}">${contact}</a></div>` : ''}
           `;
 
-                        list.appendChild(card);
-                    });
+            return card;
+        }
+
+        function displayApproaches(approaches) {
+            const list = document.getElementById('project-list');
+            list.innerHTML = '';
+            approaches.forEach(project => {
+                const card = createCard(project);
+                list.appendChild(card);
+            });
+            updateSearchCount(approaches.length, allApproaches.length);
+        }
+
+        function updateSearchCount(shown, total) {
+            const countElement = document.getElementById('search-results-count');
+            if (shown === total) {
+                countElement.textContent = `Showing all ${total} approach${total !== 1 ? 'es' : ''}`;
+            } else {
+                countElement.textContent = `Showing ${shown} of ${total} approach${total !== 1 ? 'es' : ''}`;
+            }
+        }
+
+        function filterApproaches(searchTerm) {
+            const list = document.getElementById('project-list');
+            const cards = list.getElementsByClassName('card');
+            const term = searchTerm.toLowerCase().trim();
+
+            if (!term) {
+                displayApproaches(allApproaches);
+                return;
+            }
+
+            const filtered = allApproaches.filter(project => {
+                const title = project['Please provide a short, descriptive name for your Approach.'] || '';
+                const description = project['Please provide a brief description of your Approach.'] || '';
+                const group = project['Which student group(s) does your Approach target?'] || '';
+                const context = project['Where is this Approach integrated?'] || '';
+                const modelUse = project['If your Approach makes use of GenAI models, please indicate how these models can be invoked'] || '';
+                const contributors = project['Please list the names of all contributors to your Approach, in the format you would like us to use.'] || '';
+
+                const searchableText = `${title} ${description} ${group} ${context} ${modelUse} ${contributors}`.toLowerCase();
+                return searchableText.includes(term);
+            });
+
+            displayApproaches(filtered);
+        }
+
+        // Set up search box event listener
+        document.getElementById('search-box').addEventListener('input', (e) => {
+            filterApproaches(e.target.value);
+        });
+
+        // Load data from Google Sheet
+        fetch(SHEET_URL)
+            .then(res => res.json())
+            .then(data => {
+                allApproaches = data.filter(item => item['Approved'] && item['Approved'].toLowerCase() === 'yes');
+                displayApproaches(allApproaches);
             })
             .catch(err => {
                 document.getElementById('project-list').innerHTML =
